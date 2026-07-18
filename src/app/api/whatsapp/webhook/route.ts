@@ -46,6 +46,11 @@ interface WhatsAppMessage {
   sticker?: { id: string; mime_type: string }
   location?: { latitude: number; longitude: number; name?: string; address?: string }
   reaction?: { message_id: string; emoji: string }
+  /** Quick-reply button on a *template*. Distinct from `interactive`:
+   *  Meta emits type 'button' with this flat shape for template buttons,
+   *  and type 'interactive' with button_reply/list_reply for interactive
+   *  messages. `payload` is the value set when the template was created. */
+  button?: { text?: string; payload?: string }
   /**
    * Set when the customer taps a button or list row on an interactive
    * message we sent. `button_reply.id` / `list_reply.id` is whatever id
@@ -652,8 +657,11 @@ async function processMessage(
   const contentType = ALLOWED_CONTENT_TYPES.has(message.type)
     ? message.type
     : message.type === 'sticker'
-      ? 'image'   // stickers are images
-      : 'text'    // reaction, unknown → text fallback
+      ? 'image'         // stickers are images
+      : message.type === 'button'
+        ? 'interactive' // template button tap: same nature as a button_reply,
+                        // and it populates interactive_reply_id the same way
+        : 'text'        // reaction, unknown → text fallback
 
   // Determine whether this is the contact's very first inbound message
   // BEFORE we insert, so the count is accurate. Covers the case where
@@ -943,6 +951,26 @@ async function parseMessageContent(
 
     case 'reaction':
       return { ...empty, contentText: message.reaction?.emoji || null }
+
+    case 'button': {
+      // The customer tapped a quick-reply button on a *template* we sent
+      // (typically through a broadcast). Meta uses a flatter shape here
+      // than for 'interactive': `text` is the visible label, `payload`
+      // the value bound to the button when the template was created.
+      //
+      // Surfacing payload as interactiveReplyId is what lets the Flows
+      // engine route on template taps exactly as it does on interactive
+      // ones — without it, a tap reaches the inbox but triggers nothing.
+      const btn = message.button
+      if (btn?.text || btn?.payload) {
+        return {
+          ...empty,
+          contentText: btn.text || btn.payload || null,
+          interactiveReplyId: btn.payload || null,
+        }
+      }
+      return { ...empty, contentText: '[Button reply]' }
+    }
 
     case 'interactive': {
       // The customer tapped a reply button or a list row on a message
