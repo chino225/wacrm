@@ -65,6 +65,24 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   /**
+   * Self-contained server build for the Docker image — bundles only the
+   * modules actually imported, so the runtime stage needs no node_modules
+   * and the image stays small. Ignored by `next dev`.
+   */
+  output: "standalone",
+
+  /**
+   * Ancre la racine du tracing sur le projet.
+   *
+   * Sans ca, Next remonte l'arborescence a la recherche d'un lockfile et
+   * peut elire un repertoire parent comme racine du workspace (un
+   * package-lock.json traine dans le home suffit). Le standalone est alors
+   * emis sous `.next/standalone/<chemin/relatif>/server.js` au lieu de
+   * `.next/standalone/server.js`, et le CMD de l'image ne trouve rien.
+   */
+  outputFileTracingRoot: process.cwd(),
+
+  /**
    * Cross-origin dev access (Next.js 16).
    *
    * Next 16 blocks requests to dev-only resources (`/_next/*` internals,

@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.github
+*.md
+.env*
+!.env.local.example
+mcp-server
+supabase
+.vscode
+.idea
+npm-debug.log*
